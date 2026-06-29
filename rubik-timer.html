@@ -1,0 +1,347 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rubik Workspace - Nguyễn Hữu Trung Hiếu</title>
+    <!-- Tailwind CSS cho giao diện -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Three.js xử lý đồ họa khối Rubik 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background-color: #e0f2fe;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: flex;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-b from-sky-100 via-blue-50 to-sky-200 text-black font-bold min-h-screen flex flex-col">
+
+    <!-- THANH ĐIỀU HƯỚNG CHUYỂN MỤC CHÍNH -->
+    <nav class="bg-white/90 backdrop-blur-md border-b border-blue-300 p-4 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="text-xl font-black tracking-wider text-blue-800 uppercase">Rubik Station</div>
+            
+            <!-- Điều hướng giữa các mục riêng biệt -->
+            <div class="flex bg-slate-200 p-1 rounded-xl border border-slate-300 gap-1 flex-wrap justify-center">
+                <button onclick="switchTab('timer-section')" id="btn-timer-section" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all bg-blue-700 text-white shadow">
+                    ⏱️ Bộ Bấm Giờ (Timer)
+                </button>
+                <button onclick="switchTab('simulator-section')" id="btn-simulator-section" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-black hover:text-blue-800">
+                    🎮 Rubik Giả Lập 3D
+                </button>
+                <button onclick="switchTab('about-section')" id="btn-about-section" class="tab-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-black hover:text-blue-800">
+                    ℹ️ Giới Thiệu Tác Giả & Web
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- NỘI DUNG CHÍNH -->
+    <main class="flex-grow max-w-4xl w-full mx-auto p-4 md:p-8 flex items-center justify-center">
+
+        <!-- MỤC 1: BỘ BẤM GIỜ RUBIK -->
+        <section id="timer-section" class="tab-content active w-full flex-col items-center bg-blue-100 border-2 border-blue-300 p-8 rounded-3xl shadow-xl max-w-2xl">
+            <div class="text-center w-full">
+                <span class="text-xs uppercase font-black tracking-widest text-blue-800">Công thức trộn (Scramble)</span>
+                <div id="scrambleText" class="text-base md:text-lg text-black mt-2 bg-white p-3 rounded-xl border-2 border-blue-200 tracking-normal select-all font-black text-center shadow-inner">
+                    Loading scramble...
+                </div>
+            </div>
+
+            <!-- Đồng hồ bấm giờ -->
+            <div class="my-10 text-center select-none cursor-pointer group" id="timerContainer">
+                <div id="timerDisplay" class="text-7xl md:text-8xl font-black tracking-tight text-black drop-shadow-sm transition-all">
+                    00:00.00
+                </div>
+                <p class="text-xs text-blue-900 font-black mt-4 group-hover:text-blue-700 transition-colors">Nhấn phím <kbd class="px-2 py-0.5 bg-white border border-blue-400 rounded text-amber-600 font-black">Space</kbd> hoặc chạm vào số để Bắt đầu / Dừng</p>
+            </div>
+
+            <!-- Lịch sử giải đấu -->
+            <div class="w-full bg-white rounded-2xl p-4 border-2 border-blue-200 shadow-sm">
+                <h3 class="text-xs font-black text-slate-700 uppercase tracking-widest mb-3">Lịch sử các lượt giải gần đây</h3>
+                <ul id="solveList" class="text-sm max-h-36 overflow-y-auto space-y-1.5 pr-2 text-black font-bold">
+                    <li class="text-slate-500 italic text-center text-xs py-2">Chưa thực hiện lượt bấm giờ nào.</li>
+                </ul>
+            </div>
+        </section>
+
+
+        <!-- MỤC 2: RUBIK GIẢ LẬP 3D -->
+        <section id="simulator-section" class="tab-content w-full flex-col items-center bg-blue-100 border-2 border-blue-300 p-6 rounded-3xl shadow-xl max-w-xl">
+            <div class="w-full text-center mb-4">
+                <h2 class="text-xl font-black text-blue-950">Không Gian Rubik 3D</h2>
+                <p class="text-xs text-blue-900 font-bold">Khu vực xoay nhìn góc và luyện tập mô phỏng</p>
+            </div>
+
+            <!-- Khung Canvas chứa khối Rubik (Đã fix lỗi kích thước hiển thị cứng) -->
+            <div id="rubikCanvasContainer" class="w-[300px] h-[300px] bg-slate-900 rounded-2xl overflow-hidden border-4 border-blue-300 relative shadow-md flex items-center justify-center mx-auto">
+                <!-- Three.js tự chèn cụm đồ họa vào đây -->
+            </div>
+
+            <!-- Bảng điều khiển tương tác mô phỏng -->
+            <div class="w-full grid grid-cols-2 gap-3 mt-6">
+                <div class="bg-white p-3 rounded-xl border-2 border-blue-200 shadow-sm">
+                    <span class="text-[10px] uppercase font-black text-slate-700 block mb-2 text-center">Xoay khối xem góc</span>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button onclick="rotateCube('x')" class="bg-blue-700 hover:bg-blue-800 text-white text-xs py-2 rounded-lg font-black active:scale-95 transition-colors">Trục X</button>
+                        <button onclick="rotateCube('y')" class="bg-blue-700 hover:bg-blue-800 text-white text-xs py-2 rounded-lg font-black active:scale-95 transition-colors">Trục Y</button>
+                    </div>
+                </div>
+
+                <div class="bg-white p-3 rounded-xl border-2 border-blue-200 shadow-sm flex items-center justify-center">
+                    <button onclick="resetSimulator()" class="w-full bg-amber-500 hover:bg-amber-600 text-white text-xs py-3 rounded-lg font-black active:scale-95 transition-all shadow-sm">
+                        🔄 Đổi Khối Mới
+                    </button>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- MỤC 3: GIỚI THIỆU TÁC GIẢ & BÀI VĂN WEB -->
+        <section id="about-section" class="tab-content w-full flex-col bg-blue-100 border-2 border-blue-300 p-6 rounded-3xl shadow-xl max-w-3xl text-black">
+            <!-- Khung thông tin tác giả -->
+            <div class="bg-white p-4 rounded-2xl border-2 border-blue-200 shadow-sm text-center mb-6">
+                <h2 class="text-2xl font-black text-blue-800 mb-1">NGUYỄN HỮU TRUNG HIẾU</h2>
+                <p class="text-sm text-amber-600 font-black uppercase tracking-wider">Học sinh Lớp 7 • Nhà sáng tạo nền tảng</p>
+            </div>
+
+            <!-- Bài văn giới thiệu web (Tầm 800 chữ) -->
+            <div class="bg-white p-6 rounded-2xl border-2 border-blue-200 shadow-inner max-h-[450px] overflow-y-auto leading-relaxed text-justify font-bold text-slate-900 space-y-4">
+                <p class="text-center text-lg font-black text-blue-900">BÀI VĂN GIỚI THIỆU VỀ NỀN TẢNG CÔNG NGHỆ CỦA TRUNG HIẾU</p>
+                
+                <p>Trong thời đại kỷ nguyên số phát triển vượt bậc như hiện nay, công nghệ không còn là đặc quyền của riêng các kỹ sư hay chuyên gia trưởng thành, mà nó đã trở thành mảnh đất màu mỡ cho những bạn trẻ đam mê khám phá và sáng tạo. Minh chứng rõ nét nhất cho tinh thần dũng cảm, dám nghĩ dám làm đó chính là trang web Rubik Workspace - một sản phẩm công nghệ độc đáo được thiết kế, xây dựng bởi bạn Nguyễn Hữu Trung Hiếu, một cậu học sinh hiện đang theo học lớp 7. Dù tuổi đời còn rất trẻ và đang ngồi trên ghế nhà trường THCS, Trung Hiếu đã biến niềm đam mê mãnh liệt với khối lập phương Rubik cùng những kiến thức lập trình tự học thành một không gian số hữu ích, mang lại giá trị thiết thực cho cộng đồng những người yêu mến bộ môn giải đố tư duy này.</p>
+                
+                <p>Trang web Rubik Workspace ra đời với một sứ mệnh rõ ràng: tạo ra một môi trường luyện tập tinh gọn, khoa học và hoàn toàn miễn phí cho các "Cuber" (người chơi Rubik). Khi bước chân vào không gian của trang web, điều đầu tiên gây ấn tượng mạnh mẽ cho người dùng chính là giao diện mang tông màu xanh dương nhạt đầy nhẹ nhàng và thanh lịch. Sắc xanh ấy không chỉ gợi lên cảm giác trẻ trung, năng động của tuổi học trò mà còn có tác dụng làm dịu mắt, giúp người chơi duy trì sự tập trung cao độ trong suốt những giờ phút bấm giờ cân não căng thẳng. Sự kết hợp màu sắc khéo léo này cho thấy tư duy thẩm mỹ tinh tế và sự quan tâm sâu sắc của cậu học sinh lớp 7 đối với trải nghiệm thực tế của người sử dụng.</p>
+                
+                <p>Nền tảng của Trung Hiếu được chia tách một cách khoa học thành hai mục lớn độc lập, phục vụ hai nhu cầu cốt lõi nhất của người chơi. Mục thứ nhất là Bộ bấm giờ (Timer Rubik) - trái tim của toàn bộ trang web. Đối với một người chơi Rubik chuyên nghiệp, thời gian chính là thước đo cho sự tiến bộ. Hiểu được điều đó, Trung Hiếu đã tích hợp một thuật toán tạo chuỗi trộn ngẫu nhiên (Scramble) 20 bước theo tiêu chuẩn thi đấu quốc tế, giúp đảm bảo tính công bằng tuyệt đối cho mỗi lần giải. Đồng hồ số lớn, rõ nét được điều khiển mượt mà thông qua phím cách (Space) cùng hệ thống lưu trữ lịch sử các lượt giải thông minh. Tất cả kết hợp lại tạo thành một công cụ hỗ trợ theo dõi thành tích vô cùng đắc lực, kích thích tinh thần chinh phục giới hạn của bản thân người học.</p>
+                
+                <p>Không dừng lại ở đó, điểm nhấn sáng tạo mang đậm tính đột phá của một học sinh lớp 7 chính là Mục thứ hai: Trò chơi Rubik giả lập 3D. Nhờ ứng dụng công nghệ đồ họa không gian ba chiều, Trung Hiếu đã dựng thành công một khối Rubik đa sắc diện trực quan ngay trên trình duyệt. Người dùng có thể dễ dàng xoay đổi các góc nhìn của trục X, trục Y để nghiên cứu cấu trúc, từ đó mở ra một không gian luyện tập hình học không gian đầy thú vị. Đây là một tính năng vô cùng hữu ích đối với những bạn mới bắt đầu học cách giải hoặc những ai muốn rèn luyện khả năng nhìn nhận vị trí các viên góc, viên cạnh mà không cần phải mang theo một khối Rubik vật lý bên mình mọi lúc mọi nơi.</p>
+                
+                <p>Nhìn vào chiều sâu của sản phẩm, chúng ta không thể không khâm phục nghị lực và tài năng của Nguyễn Hữu Trung Hiếu. Việc một học sinh lớp 7 có thể tự tay tối ưu hóa các mã nguồn từ giao diện cho đến việc xử lý các sự kiện logic trên bàn phím, điều phối các thư viện đồ họa phức tạp là cả một hành trình tự học và kiên trì bền bỉ. Trang web không đơn thuần là một công cụ giải trí hay công cụ tính giờ, mà nó là biểu tượng cho tinh thần tự học, nỗ lực vượt khó và khát vọng làm chủ tri thức khoa học máy tính của thế hệ trẻ Việt Nam ngày nay.</p>
+                
+                <p>Tóm lại, trang web Rubik Workspace của Nguyễn Hữu Trung Hiếu là một sản phẩm hoàn chỉnh, ý nghĩa và tràn đầy tính sáng tạo. Với thiết kế chữ đen đậm tương phản rõ nét trên nền xanh nhạt dịu mát, trang web chắc chắn sẽ trở thành một người bạn đồng hành đáng tin cậy cho cộng đồng đam mê Rubik. Chúc cho cậu học sinh lớp 7 tài năng Trung Hiếu sẽ luôn giữ vững ngọn lửa đam mê này, không ngừng cải tiến sản phẩm và tiến xa hơn nữa trên con đường chinh phục những đỉnh cao công nghệ trong tương lai!</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="text-center text-xs text-blue-900 p-4 border-t border-blue-300 bg-white/40 font-black">
+        Bản quyền thuộc về Nguyễn Hữu Trung Hiếu - Lớp 7 • Môi trường Rubik Toàn diện
+    </footer>
+
+    <!-- CODE SCRIPT ĐIỀU KHIỂN LOGIC -->
+    <script>
+        /* ==========================================
+           HÀM CHUYỂN ĐỔI QUA LẠI GIỮA CÁC MỤC (TABS)
+           ========================================== */
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-blue-700', 'text-white', 'shadow');
+                btn.classList.add('text-black', 'hover:text-blue-800');
+            });
+
+            document.getElementById(tabId).classList.add('active');
+            const activeBtn = document.getElementById('btn-' + tabId);
+            activeBtn.classList.remove('text-black', 'hover:text-blue-800');
+            activeBtn.classList.add('bg-blue-700', 'text-white', 'shadow');
+
+            // Cập nhật lại đồ họa khi người dùng bấm xem tab 3D
+            if (tabId === 'simulator-section' && renderer && camera) {
+                setTimeout(() => {
+                    renderer.setSize(300, 300);
+                }, 50);
+            }
+        }
+
+        /* ==========================================
+           1. MỤC TIMER RUBIK
+           ========================================== */
+        let timerInterval = null, startTime = 0, elapsedTime = 0, isRunning = false, isReady = false;
+        const timerDisplay = document.getElementById('timerDisplay');
+        const timerContainer = document.getElementById('timerContainer');
+        const scrambleText = document.getElementById('scrambleText');
+        const solveList = document.getElementById('solveList');
+
+        function generateScramble() {
+            const moves = ["R", "L", "U", "D", "F", "B"];
+            const modifiers = ["", "'", "2"];
+            let scramble = [];
+            let lastMove = "";
+            for (let i = 0; i < 20; i++) {
+                let move;
+                do { move = moves[Math.floor(Math.random() * moves.length)]; } while (move === lastMove);
+                let mod = modifiers[Math.floor(Math.random() * modifiers.length)];
+                scramble.push(move + mod);
+                lastMove = move;
+            }
+            scrambleText.innerText = scramble.join(" ");
+        }
+
+        function formatTime(ms) {
+            let totalSeconds = ms / 1000;
+            let minutes = Math.floor(totalSeconds / 60);
+            let seconds = Math.floor(totalSeconds % 60);
+            let milliseconds = Math.floor((ms % 1000) / 10);
+            let minStr = minutes > 0 ? minutes + ":" : "";
+            let secStr = seconds < 10 && minutes > 0 ? "0" + seconds : seconds;
+            let msStr = milliseconds < 10 ? "0" + milliseconds : milliseconds;
+            return `${minStr}${secStr}.${msStr}`;
+        }
+
+        function startTimer() {
+            startTime = Date.now() - elapsedTime;
+            timerInterval = setInterval(() => {
+                elapsedTime = Date.now() - startTime;
+                timerDisplay.innerText = formatTime(elapsedTime);
+            }, 10);
+            timerDisplay.className = "text-7xl md:text-8xl font-black tracking-tight text-emerald-700 drop-shadow-sm transition-all";
+            isRunning = true;
+        }
+
+        function stopTimer() {
+            clearInterval(timerInterval);
+            isRunning = false;
+            timerDisplay.className = "text-7xl md:text-8xl font-black tracking-tight text-black drop-shadow-sm transition-all";
+            saveSolve(timerDisplay.innerText);
+            generateScramble();
+        }
+
+        function saveSolve(timeStr) {
+            if (solveList.innerHTML.includes("Chưa thực hiện")) solveList.innerHTML = "";
+            const li = document.createElement('li');
+            li.className = "flex justify-between py-1.5 border-b border-blue-200 text-black font-bold";
+            li.innerHTML = `<span>Lượt giải #${solveList.children.length + 1}</span> <span class="font-black text-blue-800">${timeStr}</span>`;
+            solveList.prepend(li);
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (document.getElementById('timer-section').classList.contains('active') && e.code === 'Space') {
+                e.preventDefault();
+                if (isRunning) stopTimer();
+                else { timerDisplay.className = "text-7xl md:text-8xl font-black tracking-tight text-amber-600 transition-all"; isReady = true; }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (document.getElementById('timer-section').classList.contains('active') && e.code === 'Space') {
+                e.preventDefault();
+                if (!isRunning && isReady) { elapsedTime = 0; startTimer(); isReady = false; }
+            }
+        });
+
+        timerContainer.addEventListener('mousedown', () => {
+            if (isRunning) stopTimer();
+            else { elapsedTime = 0; startTimer(); }
+        });
+
+        /* ==========================================
+           2. MỤC RUBIK GIẢ LẬP 3D (ĐÃ SỬA LỖI TỰ ĐỘNG HIỂN THỊ CHUẨN)
+           ========================================== */
+        const container = document.getElementById('rubikCanvasContainer');
+        let scene, camera, renderer, rubikGroup;
+
+        function initRubikSimulator() {
+            scene = new THREE.Scene();
+            
+            // Thiết lập máy quay chuẩn góc nhìn chéo nghiêng vào khối Rubik
+            camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
+            camera.position.set(4.5, 4.5, 6.5);
+            camera.lookAt(0, 0, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+            renderer.setSize(300, 300);
+            renderer.setClearColor(0x0f172a, 1); // Đặt màu nền xám tối sang trọng bên trong khung Rubik
+            container.appendChild(renderer.domElement);
+
+            // Thiết lập hệ thống ánh sáng từ nhiều góc để làm nổi bật các mặt màu
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+            scene.add(ambientLight);
+            
+            const dirLight1 = new THREE.DirectionLight(0xffffff, 0.4);
+            dirLight1.position.set(5, 10, 7);
+            scene.add(dirLight1);
+
+            const dirLight2 = new THREE.DirectionLight(0xffffff, 0.3);
+            dirLight2.position.set(-5, -5, -5);
+            scene.add(dirLight2);
+
+            rubikGroup = new THREE.Group();
+            createRubikCube();
+            scene.add(rubikGroup);
+
+            animate();
+        }
+
+        function createRubikCube() {
+            // Định nghĩa 6 màu tiêu chuẩn quốc tế: Đỏ, Cam, Trắng, Xanh lá, Xanh dương, Vàng
+            const faceColors = [
+                0xd00000, // Mặt phải (Phông Đỏ)
+                0xff6b00, // Mặt trái (Phông Cam)
+                0xffffff, // Mặt trên (Phông Trắng)
+                0xffd500, // Mặt dưới (Phông Vàng)
+                0x009b48, // Mặt trước (Phông Xanh lá)
+                0x0046ad  // Mặt sau (Phông Xanh dương)
+            ];
+            
+            // Khởi tạo chất liệu bề mặt phản xạ ánh sáng nhẹ cho Rubik
+            const materials = faceColors.map(color => new THREE.MeshLambertMaterial({ color: color }));
+            
+            // Tạo các khối vuông nhỏ kết hợp lại thành Rubik 3x3
+            const spacing = 1.05;
+            for (let x = -1; x <= 1; x++) {
+                for (let y = -1; y <= 1; y++) {
+                    for (let z = -1; z <= 1; z++) {
+                        if (x === 0 && y === 0 && z === 0) continue; // Bỏ qua lõi rỗng bên trong
+                        
+                        const geometry = new THREE.BoxGeometry(0.95, 0.95, 0.95);
+                        const cubeMesh = new THREE.Mesh(geometry, materials);
+                        cubeMesh.position.set(x * spacing, y * spacing, z * spacing);
+                        rubikGroup.add(cubeMesh);
+                    }
+                }
+            }
+            // Đặt góc nghiêng ban đầu cực đẹp cho khối Rubik
+            rubikGroup.rotation.x = 0.4;
+            rubikGroup.rotation.y = -0.6;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            // Tạo hiệu ứng xoay nhẹ tự động để Rubik sinh động hơn khi đứng yên
+            if (rubikGroup) {
+                rubikGroup.rotation.y += 0.003;
+            }
+            renderer.render(scene, camera);
+        }
+
+        function rotateCube(axis) {
+            if(axis === 'y') rubikGroup.rotation.y += 0.5;
+            if(axis === 'x') rubikGroup.rotation.x += 0.5;
+        }
+
+        function resetSimulator() {
+            scene.remove(rubikGroup);
+            rubikGroup = new THREE.Group();
+            createRubikCube();
+            scene.add(rubikGroup);
+        }
+
+        // Tự động kích hoạt ngay khi trang tải xong
+        window.addEventListener('DOMContentLoaded', () => {
+            generateScramble();
+            initRubikSimulator();
+        });
+    </script>
+</body>
+</html>
